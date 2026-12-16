@@ -1,0 +1,25 @@
+{
+  "name": "kemist",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "private": true,
+  "scripts": {
+    "start": "expo start",
+    "web": "expo start --web --port 8081"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "expo": "~57.0.0",
+    "expo-linking": "~57.0.14",
+    "expo-router": "~57.0.32",
+    "expo-status-bar": "~57.0.1",
+    "query-string": "~7.1.3",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-gesture-handler": "~2.32.0",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.0",
+    "react-native-web": "^0.21.4"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Kemist",
+    "slug": "kemist",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "kemist",
+    "userInterfaceStyle": "light",
+    "splash": { "backgroundColor": "#F5F5F5" },
+    "assetBundlePatterns": ["**/*"],
+    "ios": { "supportsTablet": true },
+    "android": { "package": "ng.kemist.app" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router", "expo-linking"]
+  }
+}
