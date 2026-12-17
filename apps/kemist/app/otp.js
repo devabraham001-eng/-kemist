@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+} from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { C, EmergencyFooter, GhostLinkButton, HeaderRow, PrimaryButton, ScreenShell, type, FONT } from '../components/ui';
+import { C, FONT, HeaderRow, PrimaryButton, ScreenShell } from '../components/ui';
 
 const DEMO_CODE = '123456';
 
@@ -17,6 +19,37 @@ function formatCountdown(s) {
   return `${m}:${String(sec).padStart(2, '0')}`;
 }
 
+// Monochrome emergency footer — ink link, never colour-only.
+function EmergencyFooter() {
+  return (
+    <View style={styles.emRow} accessibilityLabel="Emergency? Call 112">
+      <Text style={styles.emText}>Emergency? </Text>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Call 112"
+        onPress={() => Linking.openURL('tel:112').catch(() => {})}
+        hitSlop={8}
+        style={({ pressed }) => [styles.emLinkHit, pressed && { opacity: 0.6 }]}
+      >
+        <Text style={styles.emLink}>Call 112</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+// Monochrome inline message: icon + words (never colour alone).
+function Note({ tone, text }) {
+  const isError = tone === 'error';
+  return (
+    <View style={styles.noteRow} accessibilityRole={isError ? 'alert' : 'status'}>
+      <View style={[styles.noteDot, tone === 'muted' && styles.noteDotMuted]}>
+        <Text style={styles.noteMark}>{isError ? '!' : '✓'}</Text>
+      </View>
+      <Text style={styles.noteText}>{text}</Text>
+    </View>
+  );
+}
+
 // S5 OTP — design.md §5. Six boxes, paste fills all, auto-submit on 6th digit.
 export default function Otp() {
   const params = useLocalSearchParams();
@@ -27,6 +60,7 @@ export default function Otp() {
   const [notice, setNotice] = useState('');
   const [remaining, setRemaining] = useState(30);
   const [success, setSuccess] = useState(false);
+  const [focusedIndex, setFocusedIndex] = useState(-1);
   const refs = useRef([]);
 
   useEffect(() => {
@@ -118,13 +152,17 @@ export default function Otp() {
     >
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <HeaderRow onBack={() => router.replace({ pathname: '/login', params: { role } })} />
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
-          <Text style={type.title1} accessibilityRole="header">Enter the code</Text>
-          <Text style={[type.body, { color: C.text2, marginTop: 8 }]}>
-            We sent a 6-digit code to <Text style={{ fontWeight: '700', color: C.text1, fontVariant: ['tabular-nums'] }}>{masked}</Text>. It expires in 10 minutes.
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
+          <Text style={styles.eyebrow}>VERIFY YOUR NUMBER</Text>
+          <Text style={styles.title} accessibilityRole="header">
+            Enter the code
+          </Text>
+          <Text style={styles.subtitle}>
+            We sent a 6-digit code to{' '}
+            <Text style={styles.subtitleStrong}>{masked}</Text>. It expires in 10 minutes.
           </Text>
 
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 28, justifyContent: 'space-between' }} accessibilityLabel="Six digit code boxes">
+          <View style={styles.boxRow} accessibilityLabel="Six digit code boxes">
             {boxes.map((v, i) => (
               <TextInput
                 key={i}
@@ -132,75 +170,173 @@ export default function Otp() {
                 value={v}
                 onChangeText={(t) => onChange(i, t)}
                 onKeyPress={(e) => onKeyPress(i, e)}
+                onFocus={() => setFocusedIndex(i)}
+                onBlur={() => setFocusedIndex((cur) => (cur === i ? -1 : cur))}
                 keyboardType="number-pad"
                 inputMode="numeric"
                 autoComplete={i === 0 ? 'one-time-code' : 'off'}
                 maxLength={6}
                 accessibilityLabel={`Digit ${i + 1} of 6`}
+                accessibilityValue={{ text: v ? v : 'empty' }}
                 style={[
                   styles.box,
-                  error ? styles.boxError : null,
                   v ? styles.boxFilled : null,
+                  focusedIndex === i && !error ? styles.boxFocused : null,
+                  error ? styles.boxError : null,
                 ]}
               />
             ))}
           </View>
 
-          {error ? (
-            <Text style={[type.captionDanger, { marginTop: 12 }]} accessibilityRole="alert">⚠ {error}</Text>
-          ) : null}
-          {notice ? (
-            <Text style={[type.caption, { marginTop: 12, color: C.success, fontWeight: '600' }]} accessibilityRole="status">✓ {notice}</Text>
-          ) : null}
-          {success ? (
-            <Text style={[type.caption, { marginTop: 12, color: C.success, fontWeight: '600' }]} accessibilityRole="status">
-              ✓ Code verified — taking you to your profile…
-            </Text>
-          ) : null}
+          {error ? <Note tone="error" text={error} /> : null}
+          {notice ? <Note tone="ok" text={notice} /> : null}
+          {success ? <Note tone="ok" text="Code verified — taking you to your profile…" /> : null}
 
           <View style={styles.demoBox}>
-            <Text style={type.caption}>
-              <Text style={{ fontWeight: '700', color: C.text1 }}>Demo code:</Text>{' '}
-              <Text style={{ fontVariant: ['tabular-nums'], fontWeight: '700' }}>{DEMO_CODE}</Text>
+            <View style={styles.demoBadge}>
+              <Text style={styles.demoBadgeText}>DEMO</Text>
+            </View>
+            <Text style={styles.demoText}>
+              <Text style={{ fontWeight: '700', color: C.ink }}>Demo code: </Text>
+              <Text style={styles.demoCode}>{DEMO_CODE}</Text>
               {' '}— enter it to continue. In the real app this comes by SMS.
             </Text>
           </View>
 
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 20, gap: 4 }}>
-            <Text style={type.body}>Didn’t get it?</Text>
+          <View style={styles.resendRow}>
+            <Text style={styles.resendLabel}>Didn’t get it?</Text>
             {remaining > 0 ? (
-              <Text style={[type.body, { color: C.text3, fontVariant: ['tabular-nums'] }]}>
-                {' '}Resend in {formatCountdown(remaining)}
+              <Text style={styles.countdown} accessibilityLabel={`Resend available in ${remaining} seconds`}>
+                Resend in {formatCountdown(remaining)}
               </Text>
             ) : (
-              <Pressable onPress={onResend} accessibilityRole="button" accessibilityLabel="Resend code" style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 }}>
-                <Text style={[type.bodyStrong, { color: C.blue }]}>Resend code</Text>
+              <Pressable
+                onPress={onResend}
+                accessibilityRole="button"
+                accessibilityLabel="Resend code"
+                style={({ pressed }) => [styles.resendBtn, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={styles.resendBtnText}>Resend code</Text>
               </Pressable>
             )}
           </View>
-          <View style={{ alignItems: 'flex-start' }}>
-            <GhostLinkButton label="Wrong number?" onPress={() => router.replace({ pathname: '/login', params: { role } })} />
-          </View>
 
-          <Text style={[type.caption, { marginTop: 8 }]}>
+          <Pressable
+            onPress={() => router.replace({ pathname: '/login', params: { role } })}
+            accessibilityRole="button"
+            accessibilityLabel="Wrong number? Go back and change it"
+            style={({ pressed }) => [styles.wrongBtn, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.wrongText}>Wrong number?</Text>
+          </Pressable>
+
+          <Text style={styles.voiceNote}>
             Voice call available if SMS is delayed — choose Resend after the countdown.
           </Text>
+
+          <View style={styles.trustCard}>
+            <View style={styles.trustPhotoWrap}>
+              <Image
+                source={require('../assets/images/pharmacist.jpg')}
+                style={styles.trustPhoto}
+                resizeMode="cover"
+                accessibilityRole="image"
+                accessibilityLabel="A licensed pharmacist in scrubs"
+              />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.trustTitle}>Licensed pharmacists check every prescription.</Text>
+              <Text style={styles.trustBody}>A real person reviews it before your medicine is packed.</Text>
+            </View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </ScreenShell>
   );
 }
 
-const styles = {
+const styles = StyleSheet.create({
+  eyebrow: {
+    fontFamily: FONT, fontSize: 14, lineHeight: 20, fontWeight: '700', letterSpacing: 0.8,
+    color: C.text2, marginTop: 4,
+  },
+  title: {
+    fontFamily: FONT, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.6,
+    color: C.ink, marginTop: 6,
+  },
+  subtitle: { fontFamily: FONT, fontSize: 16, lineHeight: 24, color: C.text2, marginTop: 8 },
+  subtitleStrong: { fontWeight: '700', color: C.ink, fontVariant: ['tabular-nums'] },
+
+  boxRow: { flexDirection: 'row', gap: 8, marginTop: 26, justifyContent: 'space-between' },
   box: {
-    width: 52, height: 60, borderRadius: 16, borderWidth: 1.5, borderColor: C.borderControl,
+    flex: 1, maxWidth: 56, height: 62, borderRadius: 16, borderWidth: 1.5, borderColor: '#8A8A8A',
     backgroundColor: C.paper, textAlign: 'center', fontFamily: FONT, fontSize: 24, lineHeight: 30,
-    fontWeight: '700', color: C.text1, fontVariant: ['tabular-nums'],
+    fontWeight: '700', color: C.ink, fontVariant: ['tabular-nums'], padding: 0,
   },
-  boxFilled: { borderColor: C.ink },
-  boxError: { borderColor: C.danger, backgroundColor: C.dangerTint },
+  boxFilled: { borderColor: C.ink, backgroundColor: '#FAFAFA' },
+  boxFocused: { borderWidth: 2, borderColor: C.ink, backgroundColor: C.paper },
+  boxError: { borderWidth: 2, borderColor: C.ink, backgroundColor: '#EDEDED' },
+
+  noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12 },
+  noteDot: {
+    width: 18, height: 18, borderRadius: 9, backgroundColor: C.ink, alignItems: 'center',
+    justifyContent: 'center', marginTop: 1,
+  },
+  noteDotMuted: { backgroundColor: '#4A4A4A' },
+  noteMark: { fontFamily: FONT, color: '#FFFFFF', fontSize: 12, lineHeight: 16, fontWeight: '800' },
+  noteText: { fontFamily: FONT, fontSize: 14, lineHeight: 20, fontWeight: '600', color: C.ink, flex: 1 },
+
   demoBox: {
-    marginTop: 20, backgroundColor: C.blueTint, borderRadius: 12, padding: 12,
-    borderWidth: 1, borderColor: '#CFE0FF',
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18, backgroundColor: '#EDEDED',
+    borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#E0E0E0',
   },
-};
+  demoBadge: {
+    backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 12, minHeight: 32,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  demoBadgeText: {
+    fontFamily: FONT, fontSize: 14, lineHeight: 20, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.6,
+  },
+  demoText: { fontFamily: FONT, fontSize: 14, lineHeight: 20, color: '#3F3F3F', flex: 1 },
+  demoCode: { fontFamily: FONT, fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'], letterSpacing: 1 },
+
+  resendRow: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 10, minHeight: 48,
+  },
+  resendLabel: { fontFamily: FONT, fontSize: 16, lineHeight: 24, color: C.ink, marginRight: 6 },
+  countdown: {
+    fontFamily: FONT, fontSize: 16, lineHeight: 24, fontWeight: '600', color: C.text2,
+    fontVariant: ['tabular-nums'],
+  },
+  resendBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 },
+  resendBtnText: {
+    fontFamily: FONT, fontSize: 16, lineHeight: 24, fontWeight: '700', color: C.ink,
+    textDecorationLine: 'underline',
+  },
+
+  wrongBtn: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center', paddingRight: 12, marginTop: -2 },
+  wrongText: {
+    fontFamily: FONT, fontSize: 16, lineHeight: 24, fontWeight: '600', color: C.ink,
+    textDecorationLine: 'underline',
+  },
+  voiceNote: { fontFamily: FONT, fontSize: 14, lineHeight: 20, color: C.text2, marginTop: 2 },
+
+  trustCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18,
+    backgroundColor: C.paper, borderRadius: 22, borderWidth: 1, borderColor: '#E8E8E8', padding: 12,
+  },
+  trustPhotoWrap: {
+    width: 48, height: 72, borderRadius: 16, overflow: 'hidden', backgroundColor: '#E8E8E8',
+  },
+  trustPhoto: { width: '100%', height: '100%' },
+  trustTitle: { fontFamily: FONT, fontSize: 15, lineHeight: 20, fontWeight: '700', color: C.ink },
+  trustBody: { fontFamily: FONT, fontSize: 14, lineHeight: 20, color: C.text2, marginTop: 3 },
+
+  emRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  emText: { fontFamily: FONT, fontSize: 14, lineHeight: 20, color: C.text2 },
+  emLinkHit: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 },
+  emLink: {
+    fontFamily: FONT, fontSize: 14, lineHeight: 20, fontWeight: '700', color: C.ink,
+    textDecorationLine: 'underline',
+  },
+});
